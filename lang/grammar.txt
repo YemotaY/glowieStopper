@@ -1,0 +1,175 @@
+// =============================================================================
+// tLang Grammar (Formal, machine-readable)
+// =============================================================================
+// PEG-style grammar for the tLang parser
+// =============================================================================
+
+// Top-level: A program is a sequence of declarations
+Program <- Declaration* EOF
+
+// Declarations
+Declaration <- ModuleDecl
+             / ImportDecl
+             / FunctionDecl
+             / StructDecl
+             / ImplDecl
+             / EnumDecl
+             / UnionDecl
+             / TypeDecl
+             / ConstDecl
+             / GlobalVarDecl
+
+ModuleDecl    <- "module" QualifiedName ";"
+ImportDecl    <- "import" QualifiedName ";"
+QualifiedName <- IDENT ("." IDENT)*
+
+// Functions
+FunctionDecl <- Visibility? FnQualifier? "fn" IDENT "(" ParamList? ")" "->" Type FnBody
+FnQualifier  <- "extern" / "inline"
+Visibility   <- "pub"
+ParamList    <- Param ("," Param)* ","?
+Param        <- IDENT ":" Type
+FnBody       <- Block / "=" Expression ";" / ";"
+
+// Structs
+StructDecl <- "struct" IDENT TypeParams? "{" FieldList? "}"
+FieldList  <- Field ("," Field)* ","?
+Field      <- IDENT ":" Type
+TypeParams <- "(" IDENT ("," IDENT)* ")"
+
+// Impl blocks
+ImplDecl <- "impl" IDENT TypeParams? "{" FunctionDecl* "}"
+
+// Enums
+EnumDecl    <- "enum" IDENT TypeParams? "{" EnumVariants "}"
+EnumVariants <- EnumVariant ("," EnumVariant)* ","?
+EnumVariant  <- IDENT ( "=" Expression / "(" Type ")" )?
+
+// Unions
+UnionDecl <- "union" IDENT "{" FieldList "}"
+
+// Type aliases
+TypeDecl <- "type" IDENT "=" Type ";"
+
+// Constants
+ConstDecl <- "const" IDENT ":" Type "=" Expression ";"
+
+// Global variables
+GlobalVarDecl <- "let" "mut"? IDENT ":" Type ("=" Expression)? ";"
+
+// Types
+Type <- PointerType
+      / MutPointerType
+      / RefType
+      / MutRefType
+      / ArrayType
+      / SliceType
+      / FnType
+      / BaseType
+      / QualifiedName
+
+PointerType    <- "*" Type
+MutPointerType <- "*" "mut" Type
+RefType        <- "&" Type
+MutRefType     <- "&" "mut" Type
+ArrayType      <- "[" Type ";" Expression "]"
+SliceType      <- "[" "*" "]" Type
+FnType         <- "fn" "(" TypeList? ")" "->" Type
+
+BaseType <- "u8" / "u16" / "u32" / "u64" / "usize"
+          / "i8" / "i16" / "i32" / "i64" / "isize"
+          / "f32" / "f64" / "bool" / "char" / "void"
+
+TypeList <- Type ("," Type)*
+
+// Statements
+Block     <- "{" Statement* "}"
+Statement <- VarDecl
+           / Assignment
+           / IfStmt
+           / WhileStmt
+           / ForStmt
+           / SwitchStmt
+           / ReturnStmt
+           / BreakStmt
+           / ContinueStmt
+           / DeferStmt
+           / ExprStmt
+           / Block
+           / AsmBlock
+
+VarDecl      <- "let" "mut"? IDENT ":" Type ("=" Expression)? ";"
+Assignment   <- LValue AssignOp Expression ";"
+AssignOp     <- "=" / "+=" / "-=" / "*=" / "/=" / "%="
+              / "&=" / "|=" / "^=" / "<<=" / ">>="
+
+IfStmt       <- "if" Expression Block ("else" (IfStmt / Block))?
+WhileStmt    <- "while" Expression Block
+ForStmt      <- "for" IDENT "in" Expression (".." Expression)? Block
+SwitchStmt   <- "switch" Expression "{" CaseClause* DefaultClause? "}"
+CaseClause   <- "case" Expression ":" Statement*
+DefaultClause <- "default" ":" Statement*
+
+ReturnStmt   <- "return" Expression? ";"
+BreakStmt    <- "break" ";"
+ContinueStmt <- "continue" ";"
+DeferStmt    <- "defer" (Statement / Block)
+ExprStmt     <- Expression ";"
+
+AsmBlock     <- "asm" "{" STRING_LIT AsmOperands? "}"
+AsmOperands  <- ":" AsmOpList ":" AsmOpList (":" AsmClobbers)?
+AsmOpList    <- (AsmOperand ("," AsmOperand)*)?
+AsmOperand   <- STRING_LIT "(" Expression ")"
+AsmClobbers  <- (STRING_LIT ("," STRING_LIT)*)?
+
+// Expressions (precedence climbing)
+Expression     <- LogicalOr
+LogicalOr      <- LogicalAnd ("||" LogicalAnd)*
+LogicalAnd     <- BitwiseOr ("&&" BitwiseOr)*
+BitwiseOr      <- BitwiseXor ("|" BitwiseXor)*
+BitwiseXor     <- BitwiseAnd ("^" BitwiseAnd)*
+BitwiseAnd     <- Equality ("&" Equality)*
+Equality       <- Comparison (("==" / "!=") Comparison)*
+Comparison     <- Shift (("<" / ">" / "<=" / ">=") Shift)*
+Shift          <- Addition (("<<" / ">>") Addition)*
+Addition       <- Multiplication (("+" / "-") Multiplication)*
+Multiplication <- Unary (("*" / "/" / "%") Unary)*
+
+Unary <- UnaryOp Unary / Postfix
+UnaryOp <- "-" / "!" / "~" / "&" / "&" "mut" / "*"
+
+Postfix <- Primary PostfixOp*
+PostfixOp <- "." IDENT          // Field access
+           / "." "*"            // Dereference
+           / "[" Expression "]" // Index
+           / "(" ArgList? ")"   // Call
+           / "as" Type          // Type cast
+
+Primary <- INT_LIT
+         / FLOAT_LIT
+         / STRING_LIT
+         / CHAR_LIT
+         / "true" / "false" / "null"
+         / "cast" "(" Type "," Expression ")"
+         / "sizeof" "(" Type ")"
+         / "alignof" "(" Type ")"
+         / StructLiteral
+         / IDENT
+         / "(" Expression ")"
+
+StructLiteral <- QualifiedName "{" FieldInitList? "}"
+FieldInitList <- FieldInit ("," FieldInit)* ","?
+FieldInit     <- IDENT ":" Expression
+
+ArgList <- Expression ("," Expression)* ","?
+
+LValue <- IDENT LValueSuffix*
+LValueSuffix <- "." IDENT / "." "*" / "[" Expression "]"
+
+// Tokens
+IDENT       <- [a-zA-Z_] [a-zA-Z0-9_]*
+INT_LIT     <- "0x" [0-9a-fA-F]+ / "0b" [01]+ / "0o" [0-7]+ / [0-9]+
+FLOAT_LIT   <- [0-9]+ "." [0-9]+ ([eE] [+-]? [0-9]+)?
+STRING_LIT  <- '"' (ESC / [^"\\])* '"'
+CHAR_LIT    <- "'" (ESC / [^'\\]) "'"
+ESC         <- '\\' [nrt0\\'"x]

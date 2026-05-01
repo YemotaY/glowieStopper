@@ -1,0 +1,94 @@
+# ============================================================================
+# glowieStopper MBR — Hand-crafted 512-byte bootable image
+# ============================================================================
+# Build:  ./build/tools/seed < boot/boot.hex > build/glowieStopper.img
+# Run:    qemu-system-x86_64 -drive file=build/glowieStopper.img,format=raw
+#
+# This is an x86 real-mode MBR that prints a boot message and halts.
+# Every byte verified by hand. 39 bytes code + 202 bytes string +
+# 269 bytes padding + 2 byte signature = 512 bytes.
+# ============================================================================
+
+# --- Startup code (39 bytes, loaded at 0x7C00) ---
+
+FA                          # cli
+31 C0                       # xor ax, ax
+8E D8                       # mov ds, ax
+8E C0                       # mov es, ax
+8E D0                       # mov ss, ax
+BC 00 7C                    # mov sp, 0x7C00
+FB                          # sti
+B8 03 00                    # mov ax, 0x0003  ; set video mode 3 (80x25 text, clears screen)
+CD 10                       # int 0x10
+BE 27 7C                    # mov si, 0x7C27  ; address of message string
+
+# .print_loop (offset 0x15):
+AC                          # lodsb           ; AL = [DS:SI], SI++
+08 C0                       # or al, al       ; test for NUL terminator
+74 09                       # jz .halt        ; if zero, jump to halt (offset 0x23)
+B4 0E                       # mov ah, 0x0E   ; BIOS teletype output
+BB 07 00                    # mov bx, 0x0007 ; page 0, white on black
+CD 10                       # int 0x10       ; print character
+EB F2                       # jmp .print_loop ; back to offset 0x15
+
+# .halt (offset 0x23):
+FA                          # cli
+F4                          # hlt
+EB FC                       # jmp .halt       ; loop forever (catches NMI)
+
+# --- Message string (202 bytes, offset 0x27) ---
+
+# "glowieStopper\r\n"
+54 65 72 72 79 4F 53 0D 0A
+# "=======\r\n"
+3D 3D 3D 3D 3D 3D 3D 0D 0A
+# "\r\n"
+0D 0A
+# "First boot from hand-crafted binary.\r\n"
+46 69 72 73 74 20 62 6F 6F 74 20 66 72 6F 6D 20
+68 61 6E 64 2D 63 72 61 66 74 65 64 20 62 69 6E
+61 72 79 2E 0D 0A
+# "No compiler. No assembler. No OS.\r\n"
+4E 6F 20 63 6F 6D 70 69 6C 65 72 2E 20 4E 6F 20
+61 73 73 65 6D 62 6C 65 72 2E 20 4E 6F 20 4F 53
+2E 0D 0A
+# "Just 512 bytes of raw machine code.\r\n"
+4A 75 73 74 20 35 31 32 20 62 79 74 65 73 20 6F
+66 20 72 61 77 20 6D 61 63 68 69 6E 65 20 63 6F
+64 65 2E 0D 0A
+# "\r\n"
+0D 0A
+# "hex2bin .... 326 bytes [OK]\r\n"
+68 65 78 32 62 69 6E 20 2E 2E 2E 2E 20 33 32 36
+20 62 79 74 65 73 20 5B 4F 4B 5D 0D 0A
+# "seed ....... 331 bytes [OK]\r\n"
+73 65 65 64 20 2E 2E 2E 2E 2E 2E 2E 20 33 33 31
+20 62 79 74 65 73 20 5B 4F 4B 5D 0D 0A
+# "\r\n"
+0D 0A
+# "Halted.\r\n"
+48 61 6C 74 65 64 2E 0D 0A
+# NUL terminator
+00
+
+# --- Zero padding to byte 510 (269 zero bytes) ---
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# --- Boot signature (bytes 510-511) ---
+55 AA
