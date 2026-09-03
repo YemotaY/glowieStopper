@@ -1,6 +1,6 @@
 # glowieStopper
 
-DISCLAIMER: Terry davis did say a lot of weird things. This here should admire his programming skills not his crude racism speeches..
+DISCLAIMER: Terry davis did say a lot of weird things. This here should admire his programming skills not his bulls*** racism speeches..
 Genius and madness are fare closer together than we think.
 --- 
 
